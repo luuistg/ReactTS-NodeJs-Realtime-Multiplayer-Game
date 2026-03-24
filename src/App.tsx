@@ -71,9 +71,9 @@ function App() {
           newBoard[index] = gameState.currentPlayer;
           
           const winner = checkWinner(newBoard);
-          const newGameState = {
+          const newGameState: GameState = {
             board: newBoard,
-            currentPlayer: gameState.currentPlayer === 'X' ? 'O' : 'X',
+            currentPlayer: gameState.currentPlayer === 'X' ? 'O' as Player : 'X' as Player,
             selectedPosition: gameState.selectedPosition,
             winner
           };
@@ -94,20 +94,54 @@ function App() {
     }
   }, [gameState, playerId, sendMessage]);
 
+  const handleCellClick = (index: number) => {
+    if (
+      !playerId ||
+      gameState.winner ||
+      gameState.currentPlayer !== playerId ||
+      gameState.board[index] !== null
+    ) return;
+
+    const newBoard = [...gameState.board];
+    newBoard[index] = playerId;
+
+    const winner = checkWinner(newBoard);
+    const newGameState: GameState = {
+      board: newBoard,
+      currentPlayer: playerId === 'X' ? 'O' : 'X',
+      selectedPosition: gameState.selectedPosition,
+      winner
+    };
+
+    setGameState(newGameState);
+    sendMessage({ type: 'move', gameState: newGameState });
+  };
+
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
   const resetGame = () => {
-    const newGameState = {
+    const newGameState: GameState = {
       board: Array(9).fill(null),
-      currentPlayer: 'X',
+      currentPlayer: 'X' as Player,
       selectedPosition: { row: 0, col: 0 },
       winner: null
     };
     setGameState(newGameState);
     sendMessage({ type: 'move', gameState: newGameState });
+  };
+
+  const leaveRoom = () => {
+    setRoomId('');
+    setPlayerId(null);
+    setGameState({
+      board: Array(9).fill(null),
+      currentPlayer: 'X',
+      selectedPosition: { row: 0, col: 0 },
+      winner: null
+    });
   };
 
   const getGameStatus = () => {
@@ -120,13 +154,6 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-4">
-      <div className="mb-8 text-center">
-        <h1 className="text-4xl font-bold text-white mb-2 flex items-center justify-center gap-2">
-          <GamepadIcon className="w-8 h-8" />
-          Multiplayer Tic-Tac-Toe
-        </h1>
-        <p className="text-xl text-gray-300 mb-4">Use arrow keys to move, Enter to select</p>
-      </div>
 
       {!roomId ? (
         <button
@@ -140,7 +167,6 @@ function App() {
         <div className="bg-gray-800/50 p-8 rounded-xl shadow-2xl">
           <div className="mb-6 text-center">
             <p className="text-sm text-gray-400 mb-2">Room ID: {roomId}</p>
-            <p className="text-sm text-gray-400 mb-2">You are Player: {playerId || '...'}</p>
             <p className={`text-2xl font-semibold mb-2 ${
               gameState.winner 
                 ? 'text-green-400' 
@@ -152,21 +178,36 @@ function App() {
             </p>
           </div>
 
-          <Board
-            board={gameState.board}
-            selectedPosition={gameState.selectedPosition}
-            onCellClick={() => {}} // Keyboard only navigation
-          />
-
-          {gameState.winner && (
-            <button
-              onClick={resetGame}
-              className="mt-6 w-full py-2 px-4 bg-green-500 text-white rounded-lg
-                       hover:bg-green-600 transition-colors font-semibold"
-            >
-              Play Again
-            </button>
-          )}
+          <div className="relative">
+            <Board
+              board={gameState.board}
+              selectedPosition={gameState.selectedPosition}
+              onCellClick={handleCellClick}
+            />
+            {gameState.winner && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
+                <span className="text-4xl font-bold text-green-400 drop-shadow-lg bg-white/80 rounded-xl px-8 py-4 mb-4">
+                  {gameState.winner === 'draw'
+                    ? "¡Empate!"
+                    : `¡Ganó ${gameState.winner}!`}
+                </span>
+                <div className="flex gap-4">
+                  <button
+                    onClick={resetGame}
+                    className="py-2 px-4 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-semibold shadow"
+                  >
+                    Volver a jugar
+                  </button>
+                  <button
+                    onClick={leaveRoom}
+                    className="py-2 px-4 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-semibold shadow"
+                  >
+                    Salir
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
