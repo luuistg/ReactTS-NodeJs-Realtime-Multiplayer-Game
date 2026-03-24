@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { GameState, Position, Player } from './types';
+import { GameState, Player } from './types';
 import { checkWinner, movePosition, positionToIndex } from './utils';
 import Board from './components/Board';
-import { GamepadIcon } from 'lucide-react';
 import { useWebSocket } from './hooks/useWebSocket';
+import Modal from './components/Modal';
 
 function App() {
   const [roomId, setRoomId] = useState<string>('');
@@ -14,6 +14,10 @@ function App() {
     selectedPosition: { row: 0, col: 0 },
     winner: null
   });
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMsg, setModalMsg] = useState('');
+  const [roomInputModalOpen, setRoomInputModalOpen] = useState(false);
+  const [roomInput, setRoomInput] = useState('');
 
   const handleMessage = useCallback((data: any) => {
     switch (data.type) {
@@ -26,19 +30,17 @@ function App() {
         setGameState(data.gameState);
         break;
       case 'playerLeft':
-        alert(`Player ${data.playerId} has left the game`);
+        setModalMsg(`El jugador ${data.playerId} ha salido de la partida`);
+        setModalOpen(true);
         break;
     }
   }, []);
 
   const { sendMessage } = useWebSocket('ws://localhost:8080', handleMessage);
 
-  const joinRoom = () => {
-    const newRoomId = prompt('Enter room ID:');
-    if (newRoomId) {
-      setRoomId(newRoomId);
-      sendMessage({ type: 'join', roomId: newRoomId });
-    }
+  const joinRoom = (newRoomId: string) => {
+    setRoomId(newRoomId);
+    sendMessage({ type: 'join', roomId: newRoomId });
   };
 
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
@@ -157,7 +159,7 @@ function App() {
 
       {!roomId ? (
         <button
-          onClick={joinRoom}
+          onClick={() => setRoomInputModalOpen(true)}
           className="mb-8 py-2 px-6 bg-blue-500 text-white rounded-lg
                    hover:bg-blue-600 transition-colors font-semibold"
         >
@@ -210,6 +212,38 @@ function App() {
           </div>
         </div>
       )}
+      <Modal open={modalOpen} message={modalMsg} onClose={() => setModalOpen(false)} />
+      <Modal
+        open={roomInputModalOpen}
+        message=""
+        onClose={() => setRoomInputModalOpen(false)}
+      >
+        <div className="flex flex-col items-center gap-4">
+          <span className="text-lg font-semibold">Introduce el ID de la sala</span>
+          <input
+            type="text"
+            value={roomInput}
+            onChange={e => setRoomInput(e.target.value)}
+            className="py-2 px-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            placeholder="ID de sala"
+          />
+          <div className="flex gap-2">
+            <button
+              className="py-2 px-6 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold"
+              onClick={() => {
+                if (roomInput) {
+                  joinRoom(roomInput);
+                  setRoomInput('');
+                  setRoomInputModalOpen(false);
+                }
+              }}
+              disabled={!roomInput}
+            >
+              Unirse
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
